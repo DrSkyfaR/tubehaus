@@ -201,7 +201,9 @@ def music_api(p, qs):
             length = 0
         if not re.fullmatch(r"[\w-]{11}", vid) or not title:
             return 400, {"error": "bad song"}
-        key, fn = ("lyrics", vid), lambda: music_lyrics(title, artist, length)
+        # kept under what LRCLIB is asked, not the video alone: a music video found by search comes with the
+        # video's title and channel, the same video on an album or artist page with the song's title and artist
+        key, fn = ("lyrics", vid, tuple(lyrics_queries(title, artist)[:3]), length), lambda: music_lyrics(title, artist, length)
     elif what == "song":
         vid, title, artist = qs.get("v") or "", (qs.get("title") or "")[:300], (qs.get("artist") or "")[:200]
         try:
@@ -210,7 +212,8 @@ def music_api(p, qs):
             length = 0
         if not re.fullmatch(r"[\w-]{11}", vid) or not title:
             return 400, {"error": "bad song"}
-        key, fn = ("song", vid, hl, region), lambda: music_song_of(title, artist, length, hl, region)
+        title, artist = " ".join(title.split()), " ".join(artist.split())
+        key, fn = ("song", vid, title, artist, length, hl, region), lambda: music_song_of(title, artist, length, hl, region)
     else:
         return 404, {"error": "unknown"}
     with music_lock:
