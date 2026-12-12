@@ -9,7 +9,7 @@ import {
   progressFraction,
   createPosStore,
 } from "../web/y/watched.js";
-import { libGet, libQuery, libPost, libAll } from "../web/y/locallib.js";
+import { libGet, libQuery, libPost, libAll, libMerge } from "../web/y/locallib.js";
 
 // ---------------------------------------------------------------- pure helper tests (strict > 0.93 semantics)
 assert.equal(WATCHED_RATIO, 0.93);
@@ -230,5 +230,24 @@ assert.deepEqual(libPost("rec", { home: true }), { ok: true });
 assert.equal(storage.get("yt.library"), beforeRec);
 assert.deepEqual(libQuery("rec", new URLSearchParams()), {});
 assert.equal("rec" in libGet(), false);
+
+// 10) An import merged in the browser counts the new videos in Watch later and liked videos, like the server
+const VID_A = "aaaaaaaaaa1", VID_B = "bbbbbbbbbb1";
+const wlBefore = libAll().wl.length, likesBefore = libAll().likes.length;
+const imp = { format: "video-list", wl: [{ id: VID_A }, { id: VID_WL }], likes: [{ id: VID_A }, { id: VID_B }, { id: VID_LIKE }] };
+assert.deepEqual(libMerge(imp), { format: "video-list", subs: 0, hist: 0, playlists: 0, wl: 1, likes: 2 });
+assert.equal(libAll().wl.length, wlBefore + 1);
+assert.equal(libAll().likes.length, likesBefore + 2);
+assert.deepEqual(libMerge(imp), { format: "video-list", subs: 0, hist: 0, playlists: 0, wl: 0, likes: 0 });   // the same file again
+// a video twice in one import is added and counted once, as on the server
+assert.deepEqual(libMerge({ format: "tubehaus-backup", wl: [{ id: VID_B }, { id: VID_B }], hist: [{ id: VID_B, at: 1 }, { id: VID_B, at: 2 }] }),
+  { format: "tubehaus-backup", subs: 0, hist: 1, playlists: 0, wl: 1, likes: 0 });
+assert.equal(libAll().wl.filter((x) => x.id === VID_B).length, 1);
+assert.equal(libAll().hist.filter((x) => x.id === VID_B).length, 1);
+const full = libAll();
+full.wl = Array.from({ length: 4999 }, (_, i) => ({ id: "w" + String(i).padStart(10, "0") }));
+storage.set("yt.library", JSON.stringify(full));
+assert.equal(libMerge({ format: "video-list", wl: [{ id: VID_A }, { id: VID_B }] }).wl, 1);   // Watch later keeps 5,000
+assert.equal(libAll().wl.length, 5000);
 
 console.log("watched state: ok");

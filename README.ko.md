@@ -213,7 +213,7 @@ TV에서 멈추고 폰에서 이어 봐요. 집의 모든 기기와 브라우저
 - [Shaka Player](https://github.com/shaka-project/shaka-player) 기반 플레이어: 챕터, 탐색 미리보기, 재생바 위 **"가장 많이 다시 본 장면"** 물결, 재생 속도, 수면 타이머, 통계, 미니 플레이어, 영화관 모드, 앰비언트 모드, 잠금 화면과 블루투스 버튼 조작
 - 모든 기기가 같은 보관함: 구독(RSS 기반 피드), 시청 기록, 이어보기, 나중에 볼 동영상, 좋아요, 재생목록
 - 댓글, 스크립트, 마우스를 올리면 정확한 업로드 시각
-- 구글 Takeout, Invidious, NewPipe, FreeTube, OPML, TubeHaus 백업에서 가져오기, 그리고 그 모든 형식으로 내보내기
+- 구글 Takeout, Invidious, NewPipe, FreeTube, OPML, TubeHaus 백업에서 가져오기, 그리고 그 모든 형식으로 내보내기. 영상 링크를 한 줄에 하나씩 적은 `.txt`는 재생목록으로 가져와요
 
 브라우저가 직접 하는 선택 기능: SponsorBlock과 DeArrow(둘 다 영상 ID 대신 해시 앞부분만 보내요), Return YouTube Dislike. DeArrow 썸네일은 서버를 거쳐 받아서, DeArrow에는 보는 사람 대신 서버가 보여요.
 
@@ -402,7 +402,7 @@ youtube.com이 직접 쓰는 방식이에요. 주소 하나로, 플레이어가 
 <details>
 <summary><b>구독을 가져오거나, 내 데이터를 빼낼 수 있나요?</b></summary>
 
-네. 설정 → 내 데이터(또는 구독 관리 화면)의 **파일에서 가져오기**로 구글 Takeout(구독 CSV, `watch-history.json` 시청 기록), Invidious, NewPipe, FreeTube 내보내기 파일, OPML, TubeHaus 백업을 가져올 수 있어요. **내보내기**로는 TubeHaus 전체 백업(구독, 시청 기록, 이어보기, 재생목록, 좋아요), Invidious 형식, Takeout과 같은 CSV, RSS 리더용 OPML을 받을 수 있어요. 내 데이터가 TubeHaus에 갇히는 일은 없어요.
+네. 설정 → 내 데이터(또는 구독 관리 화면)의 **파일에서 가져오기**로 구글 Takeout(구독 CSV, `watch-history.json` 시청 기록), Invidious, NewPipe, FreeTube 내보내기 파일, OPML, TubeHaus 백업, 영상 링크를 한 줄에 하나씩 적은 `.txt` 파일을 가져올 수 있어요. 링크 목록은 파일 이름으로 된 재생목록이 되고, 파일 이름에 `좋아요 표시한 동영상`이나 like, likes, liked가 들어 있으면 좋아요로, `나중에 볼 동영상`이나 `Watch later`가 들어 있으면 나중에 볼 동영상으로 들어가요(예: `Liked videos.txt`, `나중에 볼 동영상.txt`). **내보내기**로는 TubeHaus 전체 백업(구독, 시청 기록, 이어보기, 재생목록, 좋아요), Invidious 형식, Takeout과 같은 CSV, RSS 리더용 OPML을 받을 수 있어요. 내 데이터가 TubeHaus에 갇히는 일은 없어요.
 
 </details>
 

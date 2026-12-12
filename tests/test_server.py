@@ -1929,6 +1929,111 @@ class ImportExport(unittest.TestCase):
         self.assertEqual(p["playlists"][0]["title"], "Road trip")
         self.assertEqual(p["playlists"][0]["items"][0]["at"], 1594816496)
 
+    def test_video_link_list(self):
+        # #482: a .txt of links, one per line, is a playlist named after the file, in the file's order
+        links = ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "youtube.com/watch?v=9bZkp7q19f0&t=42s",
+                 "http://m.youtube.com/watch?feature=share&v=jNQXAC9IVRw#x", "https://music.youtube.com/watch?v=kJQP7kiw5Fk&list=RDx",
+                 "https://youtu.be/OPf0YbXqDm0?si=abc", "www.youtube.com/shorts/aqz-KE-bpKQ", "https://youtube.com/live/YbJOTdZBX1g?feature=share",
+                 "https://www.youtube.com/embed/fJ9rUzIMcZQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]
+        ids = ["dQw4w9WgXcQ", "9bZkp7q19f0", "jNQXAC9IVRw", "kJQP7kiw5Fk", "OPf0YbXqDm0", "aqz-KE-bpKQ", "YbJOTdZBX1g",
+               "fJ9rUzIMcZQ"]
+        p = self.parse("\n".join(links) + "\n", "My Mix.txt")
+        self.assertEqual(p["format"], "video-list")
+        self.assertEqual([pl["title"] for pl in p["playlists"]], ["My Mix"])
+        self.assertEqual([x["id"] for x in p["playlists"][0]["items"]], ids)     # a video twice is there once, first place
+        self.assertEqual(p["playlists"][0]["items"][0]["title"], "")              # titles come after the import
+        self.assertEqual((p["subs"], p["hist"], p["wl"], p["likes"]), ({}, [], [], []))
+        # Windows line ends, a BOM, empty lines and yt-dlp's comment lines
+        p = self.parse("﻿# from yt-dlp\r\n; old\r\n] skip\r\n\r\n  https://youtu.be/dQw4w9WgXcQ  \r\nhttps://youtu.be/9bZkp7q19f0\r\n",
+                       "C:\\Users\\me\\Road trip.list.txt")
+        self.assertEqual(p["playlists"][0]["title"], "Road trip.list")
+        self.assertEqual([x["id"] for x in p["playlists"][0]["items"]], ["dQw4w9WgXcQ", "9bZkp7q19f0"])
+        p = self.parse("https://youtu.be/dQw4w9WgXcQ\rhttps://youtu.be/9bZkp7q19f0\r", "Old Mac.txt")    # old Mac line ends
+        self.assertEqual([x["id"] for x in p["playlists"][0]["items"]], ["dQw4w9WgXcQ", "9bZkp7q19f0"])
+        one = "https://youtu.be/dQw4w9WgXcQ"
+        self.assertEqual(self.parse(one)["playlists"][0]["title"], "Imported")
+        # the file's name says liked videos or Watch later, as in the apps
+        # the whole name before a Takeout suffix comes off, "-" and "_" as spaces on both sides: German
+        # liked videos are "Mag ich-Videos", which isn't "Mag ich" with the "-videos" suffix
+        for name in ("Liked videos.txt", "my_likes.txt", "liked.txt", "좋아요 표시한 동영상.txt", "Mag ich-Videos.txt",
+                     "Mag ich-Videos-videos.txt", "mag_ich_videos.txt", "Liked videos-videos.txt", "高く評価した動画-動画.txt"):
+            p = self.parse(one, name)
+            self.assertEqual((len(p["likes"]), p["wl"], p["playlists"]), (1, [], []), name)
+        for name in ("Watch later.txt", "watch-later.txt", "Watch later-videos.txt", "Später ansehen.txt",
+                     "Später ansehen-videos.txt", "später_ansehen.txt", "나중에 볼 동영상-동영상.txt"):
+            p = self.parse(one, name)
+            self.assertEqual((len(p["wl"]), p["likes"], p["playlists"]), (1, [], []), name)
+        for name, title in (("Cats-videos.txt", "Cats"), ("Unlikely.txt", "Unlikely"), ("Mag ich.txt", "Mag ich"),
+                            ("Katzen-Videos.txt", "Katzen"), ("Later.txt", "Later")):
+            p = self.parse(one, name)
+            self.assertEqual(([pl["title"] for pl in p["playlists"]], p["likes"], p["wl"]), ([title], [], []), name)
+        # a channel ID in a link's extras doesn't make it a subscription
+        p = self.parse(f"https://www.youtube.com/watch?v=dQw4w9WgXcQ&ch={self.A}\nhttps://youtu.be/9bZkp7q19f0\n")
+        self.assertEqual((p["format"], p["subs"], len(p["playlists"][0]["items"])), ("video-list", {}, 2))
+        # a comment line is left out, even one holding a Takeout watch-history cell
+        cell = ('# <div class="content-cell mdl-cell body-1">Watched <a href="https://www.youtube.com/watch?v=9bZkp7q19f0">x</a></div>')
+        p = self.parse(f"{cell}\n{one}\n", "Mix.txt")
+        self.assertEqual((p["format"], p["hist"], [x["id"] for x in p["playlists"][0]["items"]]), ("video-list", [], ["dQw4w9WgXcQ"]))
+        p = self.parse(f'# <outline text="x" xmlUrl="https://www.youtube.com/feeds/videos.xml?channel_id={self.A}"/>\n{one}\n', "Mix.txt")
+        self.assertEqual((p["format"], p["subs"]), ("video-list", {}))
+        many = [f"https://youtu.be/{i:011d}" for i in range(5001)]
+        self.assertEqual(len(self.parse("\n".join([one] * 3000 + many))["playlists"][0]["items"]), 5000)   # 5,000 videos, not lines
+
+    def test_not_a_video_link_list(self):
+        one = "https://youtu.be/dQw4w9WgXcQ"
+        # any line that isn't a link (a header, a title, another site, a too-long ID) leaves the file as before
+        for text in (f"url\n{one}", f"{one}\nNever gonna give you up", f"{one} Never gonna", f"{one}\nhttps://vimeo.com/76979871",
+                     "https://youtu.be/dQw4w9WgXcQx", "https://www.youtube.com/watch?x=dQw4w9WgXcQ", "# only a comment\n",
+                     # what the apps don't take either: "?" after a watch link's ID, "&" after the others', a "v=" in the
+                     # fragment, a non-ASCII ID, and line breaks other than \n and \r
+                     "https://www.youtube.com/watch?v=dQw4w9WgXcQ?t=1", "https://youtu.be/dQw4w9WgXcQ&t=30",
+                     "https://www.youtube.com/shorts/dQw4w9WgXcQ&feature=share", "https://www.youtube.com/watch?a#b&v=dQw4w9WgXcQ",
+                     "https://youtu.be/ääääääääääá", f"{one}\u2028{one}", f"{one}\v{one}",
+                     "https://www.youtube.com/embed/videoseries?list=PLabc"):      # a playlist's embed, not a video
+            self.assertIsNone(self.parse(text, "My Mix.txt")["format"], text)
+            self.assertEqual(ts.ytlib_import({"text": text, "name": "My Mix.txt"})[0], 400)
+        # channel links stay subscriptions
+        p = self.parse(f"https://www.youtube.com/channel/{self.A}\nhttps://www.youtube.com/channel/{self.B}\n", "subs.txt")
+        self.assertEqual((p["format"], set(p["subs"]), p["playlists"]), ("csv", {self.A, self.B}, []))
+        # a Takeout playlist (video ID and date) stays one
+        p = self.parse("Video ID,Playlist Video Creation Timestamp\ndQw4w9WgXcQ,2024-01-02T03:04:05+00:00\n", "Cats-videos.csv")
+        self.assertEqual(p["format"], "takeout-playlist")
+
+    def test_import_video_link_list(self):
+        text = "https://youtu.be/dQw4w9WgXcQ\nhttps://youtu.be/9bZkp7q19f0\n"
+        code, n = ts.ytlib_import({"text": text, "name": "My Mix.txt"})
+        self.assertEqual((code, n["format"], n["playlists"], n["hist"], n["subs"], n["videos"]), (200, "video-list", 1, 0, 0, 2))
+        pls = list(ts._yt_load()["playlists"].values())
+        self.assertEqual([(pl["title"], [x["id"] for x in pl["items"]]) for pl in pls], [("My Mix", ["dQw4w9WgXcQ", "9bZkp7q19f0"])])
+        self.assertEqual((n["wl"], n["likes"]), (0, 0))
+        code, n = ts.ytlib_import({"text": text, "name": "Watch later.txt"})
+        self.assertEqual((code, n["wl"], n["likes"], n["playlists"]), (200, 2, 0, 0))
+        self.assertEqual([x["id"] for x in ts.ytlib_get()["wl"]], ["dQw4w9WgXcQ", "9bZkp7q19f0"])
+        # only the videos that are new count: the same file again adds none, one more link adds one
+        self.assertEqual(ts.ytlib_import({"text": text, "name": "Watch later.txt"})[1]["wl"], 0)
+        self.assertEqual(ts.ytlib_import({"text": text + "https://youtu.be/jNQXAC9IVRw\n", "name": "Watch later.txt"})[1]["wl"], 1)
+        code, n = ts.ytlib_import({"text": text, "name": "Mag ich-Videos.txt"})
+        self.assertEqual((code, n["likes"], n["wl"], n["playlists"]), (200, 2, 0, 0))
+        self.assertEqual([x["id"] for x in ts.ytlib_get()["likes"]], ["dQw4w9WgXcQ", "9bZkp7q19f0"])
+        self.assertEqual(ts.ytlib_import({"text": text, "name": "Mag ich-Videos.txt"})[1]["likes"], 0)
+
+    def test_import_counts_only_the_wl_and_likes_that_fit(self):
+        d = ts._yt_load()
+        d["wl"] = [ts._yt_meta({"id": f"w{i:010d}"}) for i in range(4999)]
+        ts.jsave(ts._ytlib_file(), d)
+        text = "https://youtu.be/dQw4w9WgXcQ\nhttps://youtu.be/9bZkp7q19f0\n"
+        code, n = ts.ytlib_import({"text": text, "name": "Watch later.txt"})
+        self.assertEqual((code, n["wl"], len(ts._yt_load()["wl"])), (200, 1, 5000))     # Watch later keeps 5,000
+
+    def test_import_fills_titles_in_the_files_order(self):
+        import threading
+        asked, done = [], threading.Event()
+        ts._yt_import_fill = lambda new_subs, ids, owner=None: (asked.append(ids), done.set())
+        ids = [f"v{i:010d}" for i in range(600)]
+        code, n = ts.ytlib_import({"text": "\n".join(f"https://youtu.be/{v}" for v in ids), "name": "Long.txt"})
+        self.assertTrue(done.wait(5))
+        self.assertEqual((code, n["videos"], asked), (200, 600, [ids[:500]]))    # the first 500 get titles
+
     def test_import_deduplicates_rewatched_history_keeping_newest(self):
         import json
         takeout = json.dumps([
