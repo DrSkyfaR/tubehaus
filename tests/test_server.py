@@ -5648,6 +5648,27 @@ class CacheClass(unittest.TestCase):
         self.assertIs(ts.CACHES[c.name], c)
         self.assertIs(ts.CACHES["heat"], ts.heat_cache)
 
+    def test_a_cache_of_tiny_values_counts_the_key_and_the_entry(self):
+        # comments-off keeps 1 byte per video and a heat miss 32: counting only those, a full cache held 262,144
+        # and 131,072 entries, about 68 and 42 MB of memory for budgets of 0.25 and 4 MB
+        for cache, value in ((ts.comments_off, 1), (ts.heat_cache, {"heat": [], "span": 0, "peak": None})):
+            with cache._lk:
+                saved = cache._data.copy(), cache.bytes, cache.max_bytes, cache.evictions
+            self.addCleanup(self._restore, cache, saved)
+            cache.clear()
+            cache.max_bytes = 256 * 1024
+            blob = len(cache._encode(value))
+            for i in range(5000):
+                cache.put("v%010d" % i, value)
+            self.assertLessEqual(cache.bytes, 256 * 1024, cache.name)
+            self.assertLess(len(cache), 750, cache.name)            # ~400 bytes an entry, not 1 or 32 (200: ~1000)
+            self.assertTrue(all(e[1] >= blob + ts.CACHE_ENTRY_BYTES for e in cache._data.values()), cache.name)
+
+    @staticmethod
+    def _restore(cache, saved):
+        with cache._lk:
+            cache._data, cache.bytes, cache.max_bytes, cache.evictions = saved
+
     def test_fresh_stale_and_gone(self):
         c = self.make(stale=60)
         c.put("fresh", 1)
