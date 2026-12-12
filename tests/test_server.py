@@ -5372,6 +5372,47 @@ class MusicSongsFromAlbums(unittest.TestCase):
         self.assertEqual(ts.music_songs_first_from_albums("abc xyz", [], [], videos, "en", "US"), videos)
 
 
+class MusicAnswersKeptPerSong(unittest.TestCase):
+    """Lyrics and a video's song are kept under what they were found from, not only the video id."""
+
+    def setUp(self):
+        self.real = ts.music_lyrics, ts.music_song_of
+        self.calls = []
+        ts.music_lyrics = lambda title, artist, length: self.calls.append(("lyrics", title, artist, length)) or {"for": title}
+        ts.music_song_of = lambda title, artist, length, hl, region: self.calls.append(("song", title, artist, length)) or {"for": title}
+        self.kept = dict(ts.music_cache)
+        ts.music_cache.clear()
+
+    def tearDown(self):
+        ts.music_lyrics, ts.music_song_of = self.real
+        ts.music_cache.clear()
+        ts.music_cache.update(self.kept)
+
+    def ask(self, what, **qs):
+        return ts.music_api("/api/p/yt/music/" + what, {"v": "aaaaaaaaaaa", **qs})
+
+    def test_another_title_for_the_same_video_gets_its_own_answer(self):
+        for what in ("lyrics", "song"):
+            self.calls.clear()
+            self.assertEqual(self.ask(what, title="Blueming", artist="IU", len="217"), (200, {"for": "Blueming"}))
+            self.assertEqual(self.ask(what, title="[MV] IU(아이유) _ Blueming(블루밍)", artist="1theK (원더케이)", len="217"),
+                             (200, {"for": "[MV] IU(아이유) _ Blueming(블루밍)"}))
+            self.assertEqual(self.ask(what, title="Blueming", artist="IU", len="240"), (200, {"for": "Blueming"}))
+            self.assertEqual(len(self.calls), 3, what)                # another length is another answer too
+
+    def test_the_same_song_is_asked_once(self):
+        for what in ("lyrics", "song"):
+            self.calls.clear()
+            self.ask(what, title="Blueming", artist="IU", len="217")
+            self.assertEqual(self.ask(what, title=" Blueming ", artist="IU  ", len="217"), (200, {"for": "Blueming"}))
+            self.assertEqual(len(self.calls), 1, what)
+
+    def test_a_song_without_a_title_is_turned_away(self):
+        self.assertEqual(self.ask("lyrics", artist="IU"), (400, {"error": "bad song"}))
+        self.assertEqual(self.ask("song", title="Blueming", v="bad"), (400, {"error": "bad song"}))
+        self.assertEqual(self.calls, [])
+
+
 
 class ApiAnswersKept(unittest.TestCase):
     def setUp(self):
