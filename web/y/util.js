@@ -261,7 +261,7 @@ export async function lib(path, opts = {}) {
   if (await modeReady) {
     const [p, q] = path.split("?");
     if (p === "feed") return api("/api/p/yt/feed?ch=" + L.subIds().join(","), opts);
-    if (p === "import") { const n = L.libMerge(await api("/api/p/yt/import", opts)); fillNames(); return n; }
+    if (p === "import") { const r = await api("/api/p/yt/import", opts), n = L.libMerge(r); fillNames(); fillTitles(r); return n; }
     if (LOCAL.test(p)) {
       try { return (opts.method || "GET") === "GET" ? (p === "lib" ? L.libGet() : L.libQuery(p, new URLSearchParams(q || ""))) : L.libPost(p, opts.body || {}); }
       catch (e) { throw new HttpError(e.status || 400, $tMsg(e.message)); }
@@ -278,6 +278,40 @@ async function fillNames() {
       L.libPost("sub", { id: cid, name: c.author || s.name, thumb: pickThumb(c.authorThumbnails, 88), on: true });
     } catch { }
   }
+}
+// and the titles of the import's videos that came as bare IDs (a list of links, an Invidious export), its first 500 as
+// on the server: one at a time and a second apart, so a public instance's limit per visitor still leaves room to
+// browse. A title found is kept for this tab (the same video in a later list gets it at once); a busy server pauses
+// the lookups, and the next import goes on from there
+const titleQueue = [], titleGot = new Map(), titleFailed = new Set();
+let titling = false;
+function putTitles(got) {          // {id: meta}, written at once; never throws (a full storage keeps the library as it was)
+  if (L.libFillTitles(got)) dispatchEvent(new CustomEvent("libtitles", { detail: got }));   // into the lists loaded in core.js too
+}
+async function fillTitles(p) {
+  const known = {};
+  for (const id of L.untitledOf(p).slice(0, 500)) {
+    if (titleGot.has(id)) known[id] = titleGot.get(id);
+    else if (!titleFailed.has(id) && !titleQueue.includes(id)) titleQueue.push(id);
+  }
+  if (Object.keys(known).length) putTitles(known);
+  if (titling) return;
+  titling = true;
+  try {
+    while (titleQueue.length) {
+      const id = titleQueue[0];
+      try {
+        const v = await api(`/api/v1/videos/${id}?fast=1`, { quiet: true });
+        const m = L.meta({ id, title: v.title, author: v.author, authorId: v.authorId, len: v.lengthSeconds, views: v.viewCount, published: v.published });
+        if (m?.title) { titleGot.set(id, m); putTitles({ [id]: m }); } else titleFailed.add(id);
+      } catch (e) {
+        if (e.status === 429 || e.status === 503) return;   // busy: this one stays first in line
+        titleFailed.add(id);
+      }
+      titleQueue.shift();
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  } finally { titling = false; }
 }
 export const localLibrary = () => L.libAll();
 export const dropCache = (prefix) => { for (const k of cache.keys()) if (k.includes(prefix)) cache.delete(k); };

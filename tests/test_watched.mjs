@@ -9,7 +9,7 @@ import {
   progressFraction,
   createPosStore,
 } from "../web/y/watched.js";
-import { libGet, libQuery, libPost, libAll, libMerge } from "../web/y/locallib.js";
+import { libGet, libQuery, libPost, libAll, libMerge, untitledOf, libFillTitles } from "../web/y/locallib.js";
 
 // ---------------------------------------------------------------- pure helper tests (strict > 0.93 semantics)
 assert.equal(WATCHED_RATIO, 0.93);
@@ -249,5 +249,28 @@ full.wl = Array.from({ length: 4999 }, (_, i) => ({ id: "w" + String(i).padStart
 storage.set("yt.library", JSON.stringify(full));
 assert.equal(libMerge({ format: "video-list", wl: [{ id: VID_A }, { id: VID_B }] }).wl, 1);   // Watch later keeps 5,000
 assert.equal(libAll().wl.length, 5000);
+
+// 11) An import's videos that came as bare IDs are listed once, in the server's order, and get their titles everywhere
+assert.deepEqual(untitledOf({ hist: [{ id: VID_B, title: "" }], wl: [{ id: VID_A }, { id: VID_WL, title: "Kept" }], likes: [{ id: VID_A }],
+  playlists: [{ title: "Road trip", items: [{ id: VID_LIKE }, { id: VID_A }] }] }), [VID_B, VID_A, VID_LIKE]);
+assert.deepEqual(untitledOf({ format: "csv", subs: {} }), []);
+storage.set("yt.library", JSON.stringify({ hist: [{ id: VID_B, title: "", at: 1 }], wl: [{ id: VID_A, title: "" }, { id: VID_WL, title: "Kept" }],
+  likes: [{ id: VID_A, title: "" }], playlists: { HP0123456789abcdef: { title: "Road trip", items: [{ id: VID_LIKE }, { id: VID_A }], updated: 1 } } }));
+libFillTitles({ [VID_A]: { id: VID_A, title: "A song", author: "Someone", authorId: "", len: 200, views: 0, published: 0 },
+  [VID_WL]: { id: VID_WL, title: "Not this one" } });
+const filled = libAll();
+assert.deepEqual([filled.wl[0].title, filled.wl[0].author, filled.wl[0].len, filled.wl[0].authorId], ["A song", "Someone", 200, undefined]);   // empty answers are not taken, as on the server
+assert.equal(filled.likes[0].title, "A song");
+assert.equal(filled.playlists.HP0123456789abcdef.items[1].title, "A song");
+assert.equal(filled.wl[1].title, "Kept");                     // a video with a title keeps it
+assert.deepEqual([filled.hist[0].title, filled.playlists.HP0123456789abcdef.items[0].title], ["", undefined]);   // the others stay as they were
+// storage full: the titles are left out and the library stays as it was (no history given up for them)
+const fullBefore = storage.get("yt.library");
+setItemHook = () => { throw new Error("QuotaExceededError"); };
+assert.equal(libFillTitles({ [VID_B]: { id: VID_B, title: "Too much" } }), false);
+setItemHook = null;
+assert.equal(storage.get("yt.library"), fullBefore);
+assert.equal(libFillTitles({ [VID_B]: { id: VID_B, title: "Fits" } }), true);
+assert.equal(libAll().hist[0].title, "Fits");
 
 console.log("watched state: ok");

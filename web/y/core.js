@@ -44,6 +44,14 @@ export function loadLib() {
   }).catch(() => state.lib);
   return state.libReady;
 }
+// titles looked up after an import kept in this browser (util.js fillTitles): into Watch later and liked videos
+// as loaded here too, which their pages show (history and playlists are read afresh each time)
+addEventListener("libtitles", (e) => {
+  for (const lst of [state.lib?.wl, state.lib?.likes]) (lst || []).forEach((x, i) => {
+    const m = e.detail[x.id];
+    if (m && !x.title) lst[i] = { ...x, ...Object.fromEntries(Object.entries(m).filter(([, v]) => v)) };
+  });
+});
 export const isSub = (cid) => !!state.lib.subs[cid];
 export const inList = (list, id) => (list === "wl" || list === "likes" ? state.lib[list].some((v) => v.id === id) : list === "dislikes" ? state.lib.dislikes.includes(id) : (state.lib.playlists[list]?.ids || []).includes(id));
 
