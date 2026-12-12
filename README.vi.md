@@ -213,7 +213,7 @@ Tiêu đề và hình thu nhỏ của [DeArrow](https://dearrow.ajay.app) do con
 - Một trình phát trên [Shaka Player](https://github.com/shaka-project/shaka-player) (DASH/HLS): chương, xem trước khi tua bằng storyboard, sóng **"Most replayed"** trên thanh tiến trình, tốc độ, hẹn giờ tắt, thống kê, trình phát mini, chế độ rạp hát và ambient, Media Session (màn hình khóa và phím Bluetooth)
 - Một thư viện cho mọi thiết bị: đăng ký kênh với nguồn cấp dựa trên RSS, lịch sử xem, vị trí xem tiếp, Watch Later, lượt thích, danh sách phát
 - Bình luận, bản ghi lời thoại, thời gian đăng tải chính xác khi di chuột
-- Nhập từ Google Takeout, Invidious, NewPipe, FreeTube, OPML hoặc một bản sao lưu TubeHaus; xuất ra tất cả chúng
+- Nhập từ Google Takeout, Invidious, NewPipe, FreeTube, OPML hoặc một bản sao lưu TubeHaus; xuất ra tất cả chúng. Một file `.txt` có mỗi dòng một liên kết video được nhập thành danh sách phát
 
 Các tra cứu tùy chọn mà trình duyệt tự thực hiện: SponsorBlock và DeArrow (cả hai theo tiền tố băm, không phải ID video) và Return YouTube Dislike. Hình thu nhỏ của DeArrow đi qua máy chủ, nên DeArrow nhìn thấy máy chủ thay vì từng người xem.
 
@@ -912,7 +912,7 @@ Chúng thường không phát, vì không có tài khoản đã đăng nhập đ
 <details>
 <summary><b>Tôi có thể mang đăng ký kênh của mình vào, và lấy dữ liệu ra không?</b></summary>
 
-Có. Trong Settings → My data (hoặc trang đăng ký kênh), **Import from file** nhận Google Takeout (CSV đăng ký kênh và `watch-history.json`), các bản xuất Invidious, NewPipe và FreeTube, OPML, và bản sao lưu TubeHaus. **Export** cho bạn một bản sao lưu TubeHaus đầy đủ (đăng ký kênh, lịch sử, điểm xem tiếp, danh sách phát, lượt thích), một file định dạng Invidious, một CSV kiểu Takeout, hoặc OPML cho bất kỳ trình đọc nguồn cấp nào. Dữ liệu của bạn không bao giờ bị kẹt ở đây.
+Có. Trong Settings → My data (hoặc trang đăng ký kênh), **Import from file** nhận Google Takeout (CSV đăng ký kênh và `watch-history.json`), các bản xuất Invidious, NewPipe và FreeTube, OPML, bản sao lưu TubeHaus, và file `.txt` có mỗi dòng một liên kết video, được nhập thành một danh sách phát mang tên file (hoặc vào lượt thích khi tên file có chữ like, likes hay liked, như `Liked videos.txt`, và vào Watch Later khi tên file có `Watch later`). **Export** cho bạn một bản sao lưu TubeHaus đầy đủ (đăng ký kênh, lịch sử, điểm xem tiếp, danh sách phát, lượt thích), một file định dạng Invidious, một CSV kiểu Takeout, hoặc OPML cho bất kỳ trình đọc nguồn cấp nào. Dữ liệu của bạn không bao giờ bị kẹt ở đây.
 
 </details>
 

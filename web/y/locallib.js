@@ -171,17 +171,20 @@ export function libPost(path, b) {
 // an import parsed by the server (dry run), merged here like the server would
 export function libMerge(p) {
   const d = load(), t = now();
-  const n = { format: p.format, subs: 0, hist: 0, playlists: 0 };
+  const n = { format: p.format, subs: 0, hist: 0, playlists: 0, wl: 0, likes: 0 };
   for (const [cid, s] of Object.entries(p.subs || {})) if (!d.subs[cid]) { d.subs[cid] = { ...s, at: t }; n.subs++; }
   const have = new Set(d.hist.map((h) => h.id));
   const fresh = (p.hist || []).filter((h) => !have.has(h.id));
   if (fresh.length) {
-    d.hist = [...d.hist, ...new Map(fresh.map((h) => [h.id, { ...h, at: h.at || t }])).values()].sort((a, c) => (c.at || 0) - (a.at || 0)).slice(0, 3000);
-    n.hist = fresh.length;
+    const add = new Map(fresh.map((h) => [h.id, { ...h, at: h.at || t }]));
+    d.hist = [...d.hist, ...add.values()].sort((a, c) => (c.at || 0) - (a.at || 0)).slice(0, 3000);
+    n.hist = add.size;
   }
   for (const lst of ["wl", "likes"]) {
     const ids = new Set(d[lst].map((x) => x.id));
-    d[lst] = [...d[lst], ...(p[lst] || []).filter((m) => !ids.has(m.id))].slice(0, 5000);
+    const before = d[lst].length;
+    d[lst] = [...d[lst], ...(p[lst] || []).filter((m) => !ids.has(m.id) && ids.add(m.id))].slice(0, 5000);
+    n[lst] = Math.max(0, d[lst].length - before);   // the new ones that fit
   }
   d.dislikes = [...new Set([...d.dislikes, ...(p.dislikes || [])])];
   for (const [k, v] of Object.entries(p.pos || {})) if (!d.pos[k] || d.pos[k][2] < v[2]) d.pos[k] = v;

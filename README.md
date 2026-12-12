@@ -207,7 +207,7 @@ Cloud addresses often get "Sign in to confirm you're not a bot". TubeHaus goes o
 - A player on [Shaka Player](https://github.com/shaka-project/shaka-player) (DASH/HLS): chapters, storyboard seek previews, the **"Most replayed"** wave over the progress bar, speed, sleep timer, stats, mini player, theater and ambient modes, Media Session (lock screen and Bluetooth keys)
 - One library for every device: subscriptions with an RSS-based feed, watch history, resume positions, Watch Later, likes, playlists
 - Comments, transcripts, the exact upload time on hover
-- Import from Google Takeout, Invidious, NewPipe, FreeTube, OPML or a TubeHaus backup; export to all of them
+- Import from Google Takeout, Invidious, NewPipe, FreeTube, OPML or a TubeHaus backup; export to all of them. A `.txt` of video links, one per line, imports as a playlist
 
 Optional lookups the browser makes itself: SponsorBlock and DeArrow (both by a hash prefix, not the video ID) and Return YouTube Dislike. DeArrow's thumbnails come through the server, so DeArrow sees the server rather than each viewer.
 
@@ -984,7 +984,7 @@ They usually don't play, since there's no signed-in account to pass the age chec
 <details>
 <summary><b>Can I bring my subscriptions in, and take my data out?</b></summary>
 
-Yes. Under Settings → My data (or the subscriptions page), **Import from file** takes Google Takeout (the subscriptions CSV and `watch-history.json`), Invidious, NewPipe and FreeTube exports, OPML, and TubeHaus backups. **Export** gives you a full TubeHaus backup (subscriptions, history, resume points, playlists, likes), an Invidious-format file, a Takeout-style CSV, or OPML for any feed reader. Your data is never stuck here.
+Yes. Under Settings → My data (or the subscriptions page), **Import from file** takes Google Takeout (the subscriptions CSV and `watch-history.json`), Invidious, NewPipe and FreeTube exports, OPML, TubeHaus backups, and a `.txt` with one video link per line, which becomes a playlist named after the file (or goes to your likes when the file's name contains like, likes or liked, as in `Liked videos.txt`, or to Watch Later when it contains Watch later). **Export** gives you a full TubeHaus backup (subscriptions, history, resume points, playlists, likes), an Invidious-format file, a Takeout-style CSV, or OPML for any feed reader. Your data is never stuck here.
 
 </details>
 

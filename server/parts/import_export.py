@@ -2,7 +2,8 @@
 # ---------- import / export: your data is never stuck here ----------
 # Export: a full TubeHaus backup (re-importable), Invidious' export format, the CSV Google
 # Takeout uses for subscriptions, or OPML for any feed reader.
-# Import: any of those, plus NewPipe and FreeTube exports and Google Takeout's watch-history.json.
+# Import: any of those, plus NewPipe and FreeTube exports, Google Takeout's watch history and
+# playlists, and a plain list of video links.
 UCID = re.compile(r"UC[\w-]{22}")
 VID = re.compile(r"[\w-]{11}")
 
@@ -144,11 +145,61 @@ def _takeout_playlist(text, name):
     return title.strip()[:150], items
 
 
+# one video's link as people copy it: watch?v=, youtu.be/, shorts/, live/ or embed/ (not a playlist's embed/videoseries),
+# with or without https://.
+# The same rules as the apps' (ASCII only, as on the JVM): a watch link goes on after "&" or "#", the others after "?" or "#"
+_VIDEO_LINK = re.compile(r"(?:https?://)?(?:(?:(?:www|m|music)\.)?youtube\.com/watch\?(?:[^&#\s]*&)*v=([\w-]{11})(?:[&#]\S*)?"
+                         r"|youtu\.be/([\w-]{11})(?:[?#]\S*)?"
+                         r"|(?:(?:www|m|music)\.)?youtube\.com/(?:shorts|live|embed)/(?!videoseries)([\w-]{11})(?:[?#]\S*)?)", re.A)
+
+
+def _video_links(text):
+    """A plain list of video links, one per line (empty lines and yt-dlp's #, ; and ] comment lines
+    skipped): its first 5,000 videos in the file's order, each once (a list shows a video once), or None
+    when any other line is there."""
+    items = {}
+    for line in re.split(r"\r\n|\n|\r", text):
+        line = line.strip()
+        if not line or line[0] in "#;]":
+            continue
+        m = _VIDEO_LINK.fullmatch(line)
+        if not m:
+            return None
+        vid = next(g for g in m.groups() if g)
+        if len(items) < 5000 and vid not in items:
+            items[vid] = _yt_meta({"id": vid})
+    return list(items.values()) or None
+
+
+def _list_words(s):
+    return s.lower().replace("-", " ").replace("_", " ")
+
+
+_LIKED_WORDS = [_list_words(w) for w in _TAKEOUT_LIKED]
+_LATER_WORDS = [_list_words(w) for w in _TAKEOUT_LATER]
+
+
+def _video_list_as(name, items, out):
+    """The apps' videoListAs: a list of videos with no dates goes where its file's name says, liked
+    videos, Watch later, or else a playlist of that name. Never history nor subscriptions."""
+    stem = re.sub(r"\.[^.]*$", "", re.split(r"[\\/]", str(name or ""))[-1])
+    # the whole stem, before a Takeout suffix comes off ("Mag ich-Videos" is German liked videos),
+    # and the stem and the names the same way: lower case, "-" and "_" as spaces
+    words = _list_words(stem)
+    if any(w in words for w in _LIKED_WORDS) or re.search(r"\blike[sd]?\b", words):
+        out["likes"] = items
+    elif any(w in words for w in _LATER_WORDS):
+        out["wl"] = items
+    else:
+        base = next((stem[:-len(s)] for s in _TAKEOUT_SUFFIXES if stem.lower().endswith(s)), stem).strip()
+        out["playlists"].append({"title": (base or "Imported")[:150], "items": items})
+
+
 def ytlib_parse_import(text, name=""):
     """Turn an export file from TubeHaus, Invidious, NewPipe, FreeTube (profiles, playlists,
-    history), Google Takeout (CSV subscriptions, watch-history.json or .html, playlist CSVs) or
-    any OPML into one shape. [name], the file's name, only names a Takeout playlist. Pure, so it
-    can be tested."""
+    history), Google Takeout (CSV subscriptions, watch-history.json or .html, playlist CSVs), any
+    OPML or a plain list of video links into one shape. [name], the file's name, only names a
+    Takeout playlist or a list of links. Pure, so it can be tested."""
     out = {"format": None, "subs": {}, "hist": [], "playlists": [], "wl": [], "likes": [], "dislikes": [],
            "pos": {}, "shorts": None, "groups": []}
     text = text.lstrip("﻿").strip()
@@ -267,6 +318,14 @@ def ytlib_parse_import(text, name=""):
         for s in data:
             sub(s.get("authorId") or s.get("id"), s.get("author") or s.get("name"))
         return out
+    # a plain list of video links (#482): no Takeout history page, playlist nor OPML is ever one, and a
+    # list's comment lines are left out whatever they hold. Before their reading (the playlist CSV's fails
+    # on old Mac line ends), and before the channel IDs a link's extras might carry
+    items = _video_links(text) if data is None else None
+    if items:
+        out["format"] = "video-list"
+        _video_list_as(name, items, out)
+        return out
     if data is None and "content-cell" in text and "youtube.com/watch?v=" in text:
         hist = _takeout_html(text)
         if hist:
@@ -319,7 +378,7 @@ def ytlib_import(b):
     if PUBLIC_MODE or guest() or b.get("dry"):
         return 200, dict(p, dry=True)       # the browser merges it into its own library
     now = int(time.time())
-    n = {"format": p["format"], "subs": 0, "hist": 0, "playlists": 0, "videos": 0}
+    n = {"format": p["format"], "subs": 0, "hist": 0, "playlists": 0, "wl": 0, "likes": 0, "videos": 0}
     with yt_lock:
         d = _yt_load()
         for cid, s in p["subs"].items():
@@ -347,7 +406,9 @@ def ytlib_import(b):
                 if m["id"] not in ids:
                     ids.add(m["id"])
                     added.append(m)
+            before = len(d[lst])
             d[lst] = (d[lst] + added)[:5000]
+            n[lst] = max(0, len(d[lst]) - before)      # the new ones that fit
         d["dislikes"] = list(dict.fromkeys(d["dislikes"] + p["dislikes"]))
         for k, v in p["pos"].items():
             if k not in d["pos"] or d["pos"][k][2] < v[2]:
@@ -376,8 +437,8 @@ def ytlib_import(b):
             if not d["ch"]:
                 d.update(got)
                 jsave(_shorts_file(), d)
-    untitled = list({x["id"] for x in p["hist"] + p["wl"] + p["likes"] + [i for pl in p["playlists"] for i in pl["items"]]
-                     if not x.get("title")})
+    every = p["hist"] + p["wl"] + p["likes"] + [i for pl in p["playlists"] for i in pl["items"]]
+    untitled = list(dict.fromkeys(x["id"] for x in every if not x.get("title")))   # in order: a long list's first 500 get titles
     n["videos"] = len(untitled)
     threading.Thread(target=_yt_import_fill, args=(bool(n["subs"]), untitled[:500], _uid()), daemon=True).start()
     log("import", f"{p['format']}: {n}", every=0)

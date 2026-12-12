@@ -704,7 +704,7 @@ export async function channelsMgr(page) {
       <input type="file" class="impfile" hidden multiple accept=".json,.csv,.opml,.xml,.db,.txt,.html">
       <form class="addch"><input placeholder="${$t("채널 주소나 @핸들 (예: @MBCNEWS11)")}"><button class="pill">${$t("추가")}</button></form></div>
       ${PUBLIC ? `<p class="sub pub-note">${GUEST ? $t("로그인하지 않았어요. 구독과 기록은 이 브라우저에만 저장돼요. 로그인하면 계정에 저장돼서 다른 기기에서도 이어져요.") + ` <a href="/login?r=${encodeURIComponent(location.pathname + location.search)}">${$t("로그인")}</a>` : $t("공개 서버예요. 구독과 기록은 이 브라우저에만 저장되고 서버에는 남지 않아요. 브라우저 데이터를 지우면 사라지니 가끔 내보내기로 백업해 두세요.")}</p>` : ""}
-      <p class="sub imp-hint">${$t("구글 Takeout (구독 CSV, 시청 기록), Invidious, NewPipe, FreeTube, OPML, TubeHaus 백업 파일을 가져올 수 있어요")}</p>
+      <p class="sub imp-hint">${esc($t("구글 Takeout (구독 CSV, 시청 기록), Invidious, NewPipe, FreeTube, OPML, TubeHaus 백업 파일과 영상 링크를 한 줄에 하나씩 적은 .txt 파일을 가져올 수 있어요"))}</p>
       ${subs.length ? `<div class="grp-head"><b>${$t("그룹")}</b><span class="sub">${$t("채널을 그룹으로 나누면 구독 화면에 그룹마다 탭이 생겨요")}</span></div>
       <div class="chips small grp-list">${(state.lib.groups || []).map((g) => `<span class="chip">${esc(g.name)} · ${g.channels.filter((c) => state.lib.subs[c]).length}<button class="grp-del" data-g="${esc(g.name)}" title="${$t("삭제")}">${icon("close")}</button></span>`).join("")}<button class="chip grp-new">+ ${$t("새 그룹")}</button></div>` : ""}
       <div class="chlist">${subs.map(([id, s]) => `<div class="chrow"><a href="/channel/${esc(id)}" data-nav>${avatar(s.thumb, "md")}<span dir="auto">${esc(s.name)}</span></a><span class="chrow-b"><button class="pill ghost grp-pick" data-c="${esc(id)}">${$t("그룹")}${groupCount(id)}</button>${subBtn(id, s.name, s.thumb)}</span></div>`).join("") || `<p class='sub'>${$t("아직 없어요")}</p>`}</div></div>`;
@@ -806,7 +806,8 @@ function slimTakeout(text) {
     try { const a = JSON.parse(text); if (Array.isArray(a) && a[0] && "titleUrl" in a[0]) return JSON.stringify(a.slice(0, 20000)); } catch { }
     return text;
   }
-  if (text.length < 8e6 || !text.includes('<div class="content-cell') || !text.includes("youtube.com/watch?v=")) return text;
+  // watch-history.html starts with its HTML; a list of links never does, whatever its comment lines hold
+  if (text.length < 8e6 || !/^[\s\u0085]*</.test(text) || !text.includes('<div class="content-cell') || !text.includes("youtube.com/watch?v=")) return text;
   const out = [];
   let pos = 0;
   while (out.length < 20000) {
@@ -826,7 +827,7 @@ export async function importFiles(files) {
   files = [...(files || [])];
   if (!files.length) return false;
   toast($t("가져오는 중..."));
-  const sum = { subs: 0, playlists: 0, hist: 0 };
+  const sum = { subs: 0, playlists: 0, hist: 0, likes: 0, wl: 0 };
   let ok = 0, err = null;
   for (const file of files) {
     try {
@@ -838,7 +839,8 @@ export async function importFiles(files) {
   if (!ok) { toast(err ? err.message : ""); return false; }
   await loadLib();
   dropCache("/yt/");
-  toast($t("가져왔어요: 구독 {0}개, 재생목록 {1}개, 시청 기록 {2}개", sum.subs, sum.playlists, sum.hist));
+  toast($t("가져왔어요: 구독 {0}개, 재생목록 {1}개, 시청 기록 {2}개, 좋아요 표시한 동영상 {3}개, 나중에 볼 동영상 {4}개",
+    sum.subs, sum.playlists, sum.hist, sum.likes, sum.wl));
   return true;
 }
 // ---------------------------------------------------------------- history
