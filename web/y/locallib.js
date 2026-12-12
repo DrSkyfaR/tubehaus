@@ -206,5 +206,23 @@ export function libMerge(p) {
   return n;
 }
 
+// an import's videos that came as bare IDs, once each, in the server's order (ytlib_import: history, Watch later,
+// liked videos, playlists), so a list's first ones get titles
+export function untitledOf(p) {
+  const every = [...(p.hist || []), ...(p.wl || []), ...(p.likes || []), ...(p.playlists || []).flatMap((pl) => pl.items || [])];
+  return [...new Set(every.filter((x) => x && !x.title).map((x) => x.id))];
+}
+// their titles once looked up ({id: meta}), into every place that has none yet (as the server's _yt_import_fill).
+// Only nice to have: when the browser's storage is full the library stays as it was (save() would give up half the
+// history to make room); false then
+export function libFillTitles(got) {
+  const d = load();
+  for (const lst of [d.hist, d.wl, d.likes, ...Object.values(d.playlists).map((pl) => pl.items)])
+    lst.forEach((x, i) => {
+      if (Object.hasOwn(got, x.id) && !x.title) lst[i] = { ...x, ...Object.fromEntries(Object.entries(got[x.id]).filter(([, v]) => v)) };
+    });
+  try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; }
+}
+
 export const libAll = () => load();
 export const subIds = () => Object.keys(load().subs);
