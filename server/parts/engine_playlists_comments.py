@@ -153,8 +153,9 @@ def _comments_token(vid, newest=False):
 
 
 # video id -> 1: its watch page had no comments. A 404 isn't kept in api_cache, so the warm after /videos and
-# the page's own request each asked YouTube twice, on every visit. 10 minutes, as the comments' API_TTL
-comments_off = Cache("comments-off", 0.25, 600)
+# the page's own request each asked YouTube twice, on every visit. 10 minutes, as the comments' API_TTL.
+# The key and the entry count: the value is 1 byte, the entry about 400
+comments_off = Cache("comments-off", 0.25, 600, count_keys=True)
 
 
 def eng_comments(vid, qs, hl, gl):

@@ -29,7 +29,9 @@ def log(tag, msg, t0=None, every=LOG_EVERY):
 CACHES = {}               # name -> Cache, for mem_gc's sweep and the stats lines in the log
 CACHE_STATS_EVERY = 1800  # seconds between two stats lines of one cache
 import sys
-CACHE_ENTRY_BYTES = 200   # an entry's own tuple, its OrderedDict node and its blob's header (measured: about 200)
+# an entry's own tuple, its OrderedDict node and its blob's header: measured 200 bytes in a cache of a thousand
+# entries, up to 327 in one of twenty-two thousand (the dict's table grows with it)
+CACHE_ENTRY_BYTES = 340
 
 
 def _footprint(o):
@@ -44,7 +46,7 @@ class Cache:
     store: "json" (any JSON value) or "bytes" (values that are bytes already).
     count_keys: the key and the entry's own bytes count against the budget too, for keys made from what a client
     sent: a short answer under a long query (?pad=… on /api/v1/resolveurl) would keep its key for free, and
-    there's no cap on entries."""
+    there's no cap on entries. And for values of a few bytes, where the entry is most of the memory."""
 
     def __init__(self, name, max_mb, ttl, stale=0, keep=0, store="json", count_keys=False):
         self.name, self.ttl, self.stale, self.keep, self.store = name, ttl, stale, keep, store
