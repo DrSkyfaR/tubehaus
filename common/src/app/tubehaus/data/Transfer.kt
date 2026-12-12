@@ -20,11 +20,16 @@ import kotlin.random.Random
 // Import and export, so your data is never stuck in the app. The same formats the TubeHaus
 // server reads and writes: a full TubeHaus backup, Invidious' export, the CSV Google Takeout
 // uses for subscriptions and OPML; on import also NewPipe, FreeTube (profiles, playlists, history)
-// and Takeout's history (JSON, HTML or CSV) and playlists (one CSV per playlist).
+// and Takeout's history (JSON, HTML or CSV) and playlists (one CSV per playlist), and a plain list of video links.
 
 private val UCID = Regex("UC[\\w-]{22}")
 private val VID = Regex("[\\w-]{11}")
 private val WATCH_URL = Regex("""^https?://(?:(?:www|music|m)\.)?youtube\.com/watch\?(?:[^&\s]*&)*v=([\w-]{11})(?:[&#].*)?$""")
+/** a video's link as people copy it: watch?v=, youtu.be/, Shorts, lives and embeds (not a playlist's embed/videoseries), with or without https:// */
+private val VIDEO_LINK = Regex(
+    """^(?:https?://)?(?:(?:(?:www|music|m)\.)?youtube\.com/watch\?(?:[^&#\s]*&)*v=([\w-]{11})(?:[&#]\S*)?""" +
+        """|youtu\.be/([\w-]{11})(?:[?#]\S*)?|(?:(?:www|music|m)\.)?youtube\.com/(?:shorts|live|embed)/(?!videoseries)([\w-]{11})(?:[?#]\S*)?)$""",
+)
 
 data class Imported(
     val format: String?,
@@ -246,6 +251,22 @@ object Transfer {
             LATER.any { it in words } -> Imported("video-list", wl = items)
             else -> Imported("video-list", playlists = listOf(base.ifEmpty { "Imported" }.take(150) to items))
         }
+    }
+
+    /**
+     * A plain list of video links, one per line, as people keep them in a .txt (#482): empty lines and comment lines
+     * (#, ; or ], as in yt-dlp's batch files) left out, each video once. Null when any other line is in it: then it is read as before.
+     */
+    private fun linkList(text: String): List<Meta>? {
+        val out = LinkedHashMap<String, Meta>()
+        for (line in text.lineSequence()) {
+            val s = line.trim()
+            if (s.isEmpty() || s[0] == '#' || s[0] == ';' || s[0] == ']') continue
+            val m = VIDEO_LINK.matchEntire(s) ?: return null
+            val id = m.groupValues.drop(1).first { it.isNotEmpty() }
+            if (out.size < 5000 && id !in out) out[id] = Meta(id)
+        }
+        return out.values.toList().takeIf { it.isNotEmpty() }
     }
 
     /** Reads RFC 4180 CSV records across arbitrary text chunks ([next] returns null at EOF) until [onRecord] returns false. */
@@ -717,6 +738,9 @@ object Transfer {
             }
             return Imported(if (subs.isEmpty()) null else "opml", subs)
         }
+        // nothing but video links: a list of videos, with no header for the CSV reading below to take
+        // (one link without https:// reads as a bare JSON word, hence the JsonPrimitive)
+        if (data == null || data is JsonPrimitive) linkList(text)?.let { return videoListAs(name, it) }
         if (data == null && "youtube.com/watch?" in text) {
             val list = takeoutHistoryCsv(text)
             if (list.isNotEmpty()) {
