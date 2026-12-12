@@ -409,7 +409,7 @@ youtube.com이 직접 쓰는 방식이에요. 주소 하나로, 플레이어가 
 <details>
 <summary><b>밖으로 정보를 보내나요?</b></summary>
 
-아니요. 계정도 원격 수집도 없어요. 밖으로 나가는 요청은 유튜브(서버에서, WARP를 거쳐서), DeArrow 썸네일 서버(서버에서, DeArrow 썸네일을 켰을 때), 그리고 브라우저의 선택 기능(SponsorBlock, DeArrow, Return YouTube Dislike)뿐이에요.
+아니요. 계정도 원격 수집도 없어요. 밖으로 나가는 요청은 유튜브(서버에서, WARP를 거쳐서), DeArrow 썸네일 서버(서버에서, DeArrow 썸네일을 켰을 때), LRCLIB(서버에서, 곡 제목과 아티스트로, 가사를 열어 둔 동안만), 구글 번역(서버에서, 자동 번역 자막과 선택 기능인 제목 번역에), 그리고 브라우저의 선택 기능(SponsorBlock, DeArrow, Return YouTube Dislike)뿐이에요.
 
 </details>
 

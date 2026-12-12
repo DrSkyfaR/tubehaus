@@ -991,7 +991,7 @@ Yes. Under Settings → My data (or the subscriptions page), **Import from file*
 <details>
 <summary><b>Does anything phone home?</b></summary>
 
-No. There is no telemetry. The only outside requests are YouTube (from the server, through WARP), DeArrow's thumbnail server (from the server, for the optional DeArrow thumbnails) and, from the browser, the optional SponsorBlock, DeArrow and Return YouTube Dislike lookups.
+No. There is no telemetry. The only outside requests are YouTube (from the server, through WARP), DeArrow's thumbnail server (from the server, for the optional DeArrow thumbnails), LRCLIB (from the server, with the song's title and artist, only while a song's lyrics are open), Google Translate (from the server, for machine-translated subtitles and the optional title translation) and, from the browser, the optional SponsorBlock, DeArrow and Return YouTube Dislike lookups.
 
 </details>
 

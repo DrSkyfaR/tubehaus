@@ -919,7 +919,7 @@ Có. Trong Settings → My data (hoặc trang đăng ký kênh), **Import from f
 <details>
 <summary><b>Có thứ gì gọi về nhà không?</b></summary>
 
-Không. Không có telemetry. Các yêu cầu ra ngoài duy nhất là YouTube (từ máy chủ, qua WARP), máy chủ hình thu nhỏ của DeArrow (từ máy chủ, cho hình thu nhỏ DeArrow tùy chọn) và, từ trình duyệt, các tra cứu tùy chọn SponsorBlock, DeArrow và Return YouTube Dislike.
+Không. Không có telemetry. Các yêu cầu ra ngoài duy nhất là YouTube (từ máy chủ, qua WARP), máy chủ hình thu nhỏ của DeArrow (từ máy chủ, cho hình thu nhỏ DeArrow tùy chọn), LRCLIB (từ máy chủ, với tên bài hát và nghệ sĩ, chỉ khi lời bài hát đang mở), Google Dịch (từ máy chủ, cho phụ đề dịch tự động và tính năng dịch tiêu đề tùy chọn) và, từ trình duyệt, các tra cứu tùy chọn SponsorBlock, DeArrow và Return YouTube Dislike.
 
 </details>
 
